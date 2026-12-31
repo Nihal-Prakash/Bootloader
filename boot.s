@@ -27,7 +27,7 @@
 .equ HDR_CMD_LINE_PTR, 0x228
 .equ CMDLINE_OFFSET, SETUP_STACK_TOP
 .equ CMDLINE_ADDR, (SETUP_SEG << 4) + CMDLINE_OFFSET
-
+.equ STAGE2_SEG, 0x07e0
  
 _start:
   cli 
@@ -55,8 +55,14 @@ entry:
     jz no_edd
 
     # Load first two Linux sectors
+    call read_next #Load compiled C code from LBA 1 into 0x7e00
+    
+    movw $0, dap_offset
+    movw $SETUP_SEG, dap_segment
+
     call read_next
     call read_next
+
 
     movw $SETUP_SEG, %ax
     movw %ax, %es
@@ -136,9 +142,43 @@ setup_done:
     rep movsb                        # Copy CX bytes
     movl $CMDLINE_ADDR, %es:HDR_CMD_LINE_PTR
 
-    lgdtl gdt_descriptor #cpu needs to know where gdt resides and how large it is 
-    movw $success, %si
-    jmp print
+    #lgdtl gdt_descriptor #cpu needs to know where gdt resides and how large it is
+    cli                       # Disable maskable interrupts
+    inb $0x92, %al            # Read System Control Port A
+    orb $0x02, %al            # Enable A20 (bit 1)
+    andb $0xfe, %al           # Keep fast reset disabled (bit 0)
+    outb %al, $0x92
+
+    lgdtl gdt_descriptor
+    movl %cr0, %eax
+    orl $1, %eax              # Set PE, preserve remaining bits
+    movl %eax, %cr0
+    ljmpl $CODE_SEL, $pm_entry # Reload CS using our GDT
+
+.code32
+pm_entry:
+    movw $DATA_SEL, %ax
+    movw %ax, %ds
+    movw %ax, %es
+    movw %ax, %fs
+    movw %ax, %gs
+    movw %ax, %ss
+    movl $_start, %esp # Reuse stack below boot sector
+
+    subl $8, %esp                    # Alignment padding
+
+    movzwl setup_sector_count, %eax  # Convert 16-bit count to 32-bit
+    pushl %eax                       # Second argument
+    pushl $KERNEL_LBA                # First argument
+
+    call kernel_body_lba             # Execute our C function
+
+    addl $16, %esp                   # Restore stack; result in EAX
+pm_halt:
+    hlt
+pm_resume:
+    jmp pm_halt
+.code16   
 
 no_edd:
     movw $unsupported, %si
@@ -179,10 +219,12 @@ dap_count:
 
 dap_offset:
     .word 0
-    .word SETUP_SEG
+
+dap_segment:
+  .word STAGE2_SEG
 
 dap_lba:
-    .quad KERNEL_LBA
+    .quad KERNEL_LBA - 1
 
 # Bootloader variables
 boot_drive:         .byte 0
@@ -190,7 +232,6 @@ setup_sector_count: .word 0
 remaining:          .word 0
 
 # Diagnostic messages
-success:     .asciz "Linux boot param set" 
 unsupported: .asciz "No BIOS LBA support"
 invalid:     .asciz "Unsupported Linux image"
 failed:      .asciz "Disk read failed"
@@ -221,3 +262,4 @@ gdt_descriptor:
 
 .org 510, 0
 .word 0xaa55
+
