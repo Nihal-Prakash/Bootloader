@@ -136,6 +136,7 @@ setup_done:
     rep movsb                        # Copy CX bytes
     movl $CMDLINE_ADDR, %es:HDR_CMD_LINE_PTR
 
+    lgdtl gdt_descriptor #cpu needs to know where gdt resides and how large it is 
     movw $success, %si
     jmp print
 
@@ -196,6 +197,27 @@ failed:      .asciz "Disk read failed"
 
 cmdline: .asciz "console=tty0"
 cmdline_end:
+
+.balign 8 
+gdt_start:
+  .quad 0 
+
+gdt_code: 
+  .word 0xffff, 0x0000 #Limit low, base low 
+  .byte 0x00, 0x9a, 0xcf, 0x00 #Base, access, flags, base 
+
+gdt_data: 
+  .word 0xffff, 0x0000
+  .byte 0x00, 0x92, 0xcf, 0x00 #Writable data segment 
+
+gdt_end: 
+  
+.equ CODE_SEL, gdt_code - gdt_start 
+.equ DATA_SEL, gdt_data - gdt_start
+
+gdt_descriptor:
+    .word gdt_end - gdt_start - 1    # Last valid byte offset
+    .long gdt_start                 # GDT linear address
 
 .org 510, 0
 .word 0xaa55
