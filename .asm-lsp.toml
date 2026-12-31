@@ -1,0 +1,8 @@
+[default_config]
+assembler = "gas"
+instruction_set = "x86"
+
+[default_config.opts]
+# .code16 is real mode; the Makefile's as --32 and ld -m elf_i386 own validation.
+diagnostics = false
+default_diagnostics = false

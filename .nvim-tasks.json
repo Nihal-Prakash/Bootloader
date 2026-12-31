@@ -1,0 +1,4 @@
+{
+  "build": "make -B disk.img",
+  "run": "make run"
+}
