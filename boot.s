@@ -175,7 +175,7 @@ pm_entry:
 
     addl $16, %esp                   # Restore stack; result in EAX
     movl %eax, %ebx                  # preserve previous kernel LBA result
-    call ata_status
+    call ata_probe                   # temp TEST [[IMPORTANT]]
 
 pm_halt:
     hlt
