@@ -174,6 +174,9 @@ pm_entry:
     call kernel_body_lba             # Execute our C function
 
     addl $16, %esp                   # Restore stack; result in EAX
+    movl %eax, %ebx                  # preserve previous kernel LBA result
+    call ata_status
+
 pm_halt:
     hlt
 pm_resume:
