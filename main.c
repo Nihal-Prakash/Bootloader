@@ -87,6 +87,23 @@ unsigned kernel_body_lba(unsigned first, unsigned setup_sects) {
   return first + 1 + setup_sects;
 }
 
-// TEMOPRARY TESTS
+enum { KERNEL_BASE = 0x100000, MAX_BODY = 32 * 1024 * 1024 };
 
-int ata_probe(void) { return read_sector(2, (unsigned short *)0x8000); }
+int load_kernel(unsigned lba, unsigned paras) {
+  // reject large
+  if (!paras || paras > MAX_BODY / 16)
+    return -6;
+
+  unsigned sectors = (paras + 31) / 32;
+
+  for (unsigned i = 0; i < sectors; i++) {
+    unsigned addr = KERNEL_BASE + i * 512;
+
+    int rc = read_sector(lba + i, (unsigned short *)addr);
+
+    if (rc)
+      return rc;
+  }
+
+  return 0;
+}

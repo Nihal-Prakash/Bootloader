@@ -173,9 +173,13 @@ pm_entry:
 
     call kernel_body_lba             # Execute our C function
 
-    addl $16, %esp                   # Restore stack; result in EAX
-    movl %eax, %ebx                  # preserve previous kernel LBA result
-    call ata_probe                   # temp TEST [[IMPORTANT]]
+    movl %eax, (%esp)
+    movl (SETUP_SEG << 4) + 0x1f4, %edx #Read linux syssize
+    movl %edx, 4(%esp) 
+
+    call load_kernel 
+    addl $16, %esp 
+
 
 pm_halt:
     hlt
